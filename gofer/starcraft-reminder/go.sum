@@ -1,4 +1,4 @@
-github.com/clintjedwards/gofer/sdk/go v0.0.0-20250615015011-c855b6c604a8 h1:kqR3/5DLanSfl7+Vk2/4rOwsQmWXZODUSXVPdB3T9PQ=
-github.com/clintjedwards/gofer/sdk/go v0.0.0-20250615015011-c855b6c604a8/go.mod h1:3VJoTCt7Bi+lvJwLUol7ALF2Sn/AAqDxBhjxuh4Z2p8=
+github.com/clintjedwards/gofer/sdk/go v0.0.0-20261129033648-6714bfcb570a h1:5mXJlTjwFhSUfa353bWB0NM0OWtQnQf7mDDoZaRLdtI=
+github.com/clintjedwards/gofer/sdk/go v0.0.0-20261129033648-6714bfcb570a/go.mod h1:3r27S6mhdAkRWSwdFfl7whPWHQG7oMLP7F1J0tPbZbU=
 github.com/google/go-cmp v0.6.0 h1:ofyhxvXcZhMsU5ulbFiLKl/XBFqE1GSq7atu8tAmTRI=
 github.com/google/go-cmp v0.6.0/go.mod h1:17dUlkBOakJ0+DkrSSNjCkIjxS6bF9zb3elmeNGIjoY=

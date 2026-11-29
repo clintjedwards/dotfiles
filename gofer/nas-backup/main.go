@@ -1,23 +1,18 @@
 package main
 
 import (
-	_ "embed"
 	"log"
 
 	sdk "github.com/clintjedwards/gofer/sdk/go/config"
 )
 
-// Runs over ssh on nas, which has the pools mounted, so gofer never needs the restic password or the GCS key.
-//
-//go:embed backup.sh
-var backupScript string
-
 // Everything being backed up is world-readable, so this doesn't need root.
 const target = "restic@nas.clintjedwards.home"
 
+// backup.sh is copied into the task's image and runs over ssh on nas, which has the pools mounted, so gofer never
+// needs the restic password or the GCS key.
 const script = `
 set -eu
-apk add --no-cache openssh-client >/dev/null
 
 test -n "$SSH_KEY" || { echo "SSH_KEY is not set"; exit 1; }
 test -n "$KNOWN_HOSTS" || { echo "KNOWN_HOSTS is not set"; exit 1; }
@@ -28,13 +23,13 @@ printf '%s\n' "$KNOWN_HOSTS" > "$dir/known_hosts"
 chmod 600 "$dir/key"
 
 # The script is sent over stdin so nas always runs this version of it.
-printf '%s' "$BACKUP_SCRIPT" | ssh -i "$dir/key" \
+ssh -i "$dir/key" \
   -o BatchMode=yes \
   -o UserKnownHostsFile="$dir/known_hosts" \
   -o StrictHostKeyChecking=yes \
   -o ServerAliveInterval=60 \
   -o ServerAliveCountMax=10 \
-  "$TARGET" bash -s
+  "$TARGET" bash -s < /backup.sh
 `
 
 // Setup:
@@ -53,21 +48,22 @@ printf '%s' "$BACKUP_SCRIPT" | ssh -i "$dir/key" \
 // all have to match, so the 15-21 day range plus Thursday picks out exactly one day. Cron is UTC, so that's 3 or 4am
 // MT depending on daylight time.
 func main() {
-	err := sdk.NewPipeline("nas-backup", "NAS Backup").
+	pipeline := sdk.NewPipeline("nas-backup", "NAS Backup").
 		Description("Backs up nas to Google Cloud Storage with restic.").
-		Parallelism(1).
-		Tasks(
-			sdk.NewTask("backup", "alpine:3").
-				Description("Run backup.sh on nas.").
-				Command("sh", "-c", script).
-				Variables(map[string]string{
-					"SSH_KEY":       sdk.PipelineSecret("ssh-key"),
-					"KNOWN_HOSTS":   sdk.PipelineSecret("known-hosts"),
-					"TARGET":        target,
-					"BACKUP_SCRIPT": backupScript,
-				}),
-		).Finish()
-	if err != nil {
+		Parallelism(1)
+
+	pipeline.Task(sdk.NewTask("backup", "alpine:3").
+		Description("Run backup.sh on nas.").
+		Run("apk add --no-cache openssh-client").
+		Copy("./backup.sh", "/backup.sh").
+		Script(script).
+		Variables(map[string]string{
+			"SSH_KEY":     sdk.PipelineSecret("ssh-key"),
+			"KNOWN_HOSTS": sdk.PipelineSecret("known-hosts"),
+			"TARGET":      target,
+		}))
+
+	if err := pipeline.Finish(); err != nil {
 		log.Fatal(err)
 	}
 }

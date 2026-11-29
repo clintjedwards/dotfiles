@@ -34,7 +34,6 @@ var messages = []string{
 
 const script = `
 set -eu
-apk add --no-cache curl jq >/dev/null
 
 test -n "$WEBHOOK" || { echo "WEBHOOK is not set"; exit 1; }
 
@@ -52,25 +51,25 @@ curl -sSf -X POST "$WEBHOOK" \
 // Setup:
 //
 //	gofer up ./gofer/starcraft-invite
-//	printf '%s' "$DISCORD_WEBHOOK_URL" | gofer secret pipeline put starcraft-invite discord-webhook @
+//	gofer secret pipeline put starcraft-invite discord-webhook
 //	gofer pipeline subscribe starcraft-invite cron monday-morning -s expression="17 15 * * 1 *"
 //
 // The cron extension only runs on UTC, so 15:17 UTC on Monday is 11:17 EDT or 10:17 EST. There's no hour check
-// here since the exact time of a Monday morning roll call doesn't matter. Use printf rather than echo for the
-// secret; the CLI keeps a trailing newline and that breaks curl.
+// here since the exact time of a Monday morning roll call doesn't matter.
 func main() {
-	err := sdk.NewPipeline("starcraft-invite", "Starcraft Invite").
-		Description("Posts a random starcraft message to Discord asking who is in for Friday.").
-		Tasks(
-			sdk.NewTask("post", "alpine:3").
-				Description("Post a random roll call message to Discord.").
-				Command("sh", "-c", script).
-				Variables(map[string]string{
-					"WEBHOOK":  sdk.PipelineSecret("discord-webhook"),
-					"MESSAGES": strings.Join(messages, "\n"),
-				}),
-		).Finish()
-	if err != nil {
+	pipeline := sdk.NewPipeline("starcraft-invite", "Starcraft Invite").
+		Description("Posts a random starcraft message to Discord asking who is in for Friday.")
+
+	pipeline.Task(sdk.NewTask("post", "alpine:3").
+		Description("Post a random roll call message to Discord.").
+		Run("apk add --no-cache curl jq").
+		Script(script).
+		Variables(map[string]string{
+			"WEBHOOK":  sdk.PipelineSecret("discord-webhook"),
+			"MESSAGES": strings.Join(messages, "\n"),
+		}))
+
+	if err := pipeline.Finish(); err != nil {
 		log.Fatal(err)
 	}
 }

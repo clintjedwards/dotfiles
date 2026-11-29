@@ -8,7 +8,6 @@ import (
 
 const script = `
 set -eu
-apk add --no-cache curl jq tzdata >/dev/null
 
 if [ "${FORCE:-false}" != "true" ] && [ "$(TZ=America/New_York date +%H)" != "18" ]; then
   echo "not 18:00 ET; skipping"
@@ -31,25 +30,26 @@ curl -sSf -X POST "$WEBHOOK" \
 // Setup:
 //
 //	gofer up ./gofer/starcraft-reminder
-//	printf '%s' "$DISCORD_WEBHOOK_URL" | gofer secret pipeline put starcraft-reminder discord-webhook @
+//	gofer secret pipeline put starcraft-reminder discord-webhook
 //	gofer pipeline subscribe starcraft-reminder cron friday-1830-et -s expression="30 22,23 * * 5 *"
 //
 // The cron extension only runs on UTC, so the expression fires at both 22:30 and 23:30 UTC on Friday. That
 // covers 18:30 ET in both EDT and EST, and the hour check at the top of the script drops whichever one isn't
-// 18:00 ET. Use printf rather than echo for the secret; the CLI keeps a trailing newline and that breaks curl.
-// To test it outside the schedule, skip the hour check with: gofer run start starcraft-reminder -v FORCE=true
+// 18:00 ET. To test it outside the schedule, skip the hour check with:
+// gofer run start starcraft-reminder -v FORCE=true
 func main() {
-	err := sdk.NewPipeline("starcraft-reminder", "Starcraft Reminder").
-		Description("Posts a 30 minute warning to Discord before Friday starcraft at 19:00 ET.").
-		Tasks(
-			sdk.NewTask("post", "alpine:3").
-				Description("Post the reminder to Discord.").
-				Command("sh", "-c", script).
-				Variables(map[string]string{
-					"WEBHOOK": sdk.PipelineSecret("discord-webhook"),
-				}),
-		).Finish()
-	if err != nil {
+	pipeline := sdk.NewPipeline("starcraft-reminder", "Starcraft Reminder").
+		Description("Posts a 30 minute warning to Discord before Friday starcraft at 19:00 ET.")
+
+	pipeline.Task(sdk.NewTask("post", "alpine:3").
+		Description("Post the reminder to Discord.").
+		Run("apk add --no-cache curl jq tzdata").
+		Script(script).
+		Variables(map[string]string{
+			"WEBHOOK": sdk.PipelineSecret("discord-webhook"),
+		}))
+
+	if err := pipeline.Finish(); err != nil {
 		log.Fatal(err)
 	}
 }
