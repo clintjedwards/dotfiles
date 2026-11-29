@@ -201,6 +201,10 @@ services=(
 # files/zsh/zshrc.
 OLLAMA_MODEL=""
 
+# Only the laptop has WireGuard tunnels. Each name is a template in
+# machines/<name>/wireguard/<name>.conf.
+WIREGUARD_CONNECTIONS=()
+
 case "$MACHINE" in
     desktop)
         pacman_packages+=(
@@ -250,8 +254,9 @@ case "$MACHINE" in
         # (with ZFS for the root), firmware, and a pile of base packages.
         pacman_packages+=(
             vulkan-intel intel-media-driver sof-firmware
-            brightnessctl power-profiles-daemon tailscale ufw
+            brightnessctl power-profiles-daemon tailscale ufw wireguard-tools
         )
+        WIREGUARD_CONNECTIONS=(wg-home wg-full)
         # power-profiles-daemon instead of cpupower; they fight over the
         # same CPU settings. ufw blocks incoming connections, since the
         # laptop joins networks I don't control.
@@ -757,6 +762,37 @@ install_keys() {
         gpg --batch --import
 }
 
+# The tunnel templates leave out the private key, since it's the only secret.
+# It's asked for at the start and filled in here. NetworkManager keeps its own
+# copy, so the filled-in files are only needed long enough to import.
+setup_wireguard_done() {
+    local name
+    for name in "${WIREGUARD_CONNECTIONS[@]}"; do
+        nmcli connection show "$name" || return 1
+    done
+}
+setup_wireguard() {
+    # nmcli names the connection after the file, so each one is written as
+    # <name>.conf into a temp dir only we can read.
+    local dir name template
+    dir="$(mktemp -d)"
+    for name in "${WIREGUARD_CONNECTIONS[@]}"; do
+        if nmcli connection show "$name" >/dev/null 2>&1; then
+            continue
+        fi
+        template="$(<"$DOTFILES/machines/$MACHINE/wireguard/$name.conf")"
+        printf '%s\n' "${template//@PRIVATE_KEY@/$WG_PRIVATE_KEY}" >"$dir/$name.conf"
+        sudo nmcli connection import type wireguard file "$dir/$name.conf"
+
+        # Tunnels only come up by hand. The import turns autoconnect on, and
+        # can bring the tunnel up right away, so take it back down too. The
+        # "~" sends every DNS lookup to the home server while connected.
+        sudo nmcli connection modify "$name" connection.autoconnect no ipv4.dns-search "~"
+        sudo nmcli connection down "$name" || true
+    done
+    rm -rf "$dir"
+}
+
 ##############
 # Main       #
 ##############
@@ -807,6 +843,12 @@ all_steps() {
     if [ "$run" = check_step ] || [[ "$want_keys" =~ ^[Yy]$ ]]; then
         "$run" "Install SSH and GPG keys" install_keys
     fi
+
+    if [ "${#WIREGUARD_CONNECTIONS[@]}" -gt 0 ] &&
+        { [ "$run" = check_step ] || [ -n "$WG_PRIVATE_KEY" ]; }; then
+        headline "VPN"
+        "$run" "Set up WireGuard tunnels" setup_wireguard
+    fi
 }
 
 if [ "$EUID" -eq 0 ]; then
@@ -816,6 +858,7 @@ fi
 
 want_nas=n
 want_keys=n
+WG_PRIVATE_KEY=""
 
 case "$MODE" in
     --check)
@@ -864,6 +907,15 @@ if [ "$MACHINE" = desktop ] && [ ! -f /etc/pushover.conf ]; then
         read -r -s -p "Pushover user key: " PUSHOVER_USER
         echo
     fi
+fi
+
+# A new key only works once its public key is added as a peer on the server,
+# so reusing the old one is less work.
+if [ "${#WIREGUARD_CONNECTIONS[@]}" -gt 0 ] && ! setup_wireguard_done >/dev/null 2>&1; then
+    echo "WireGuard needs this machine's private key. Reuse the old one, or make a"
+    echo "new one with 'wg genkey' and add its 'wg pubkey' to the server's peers."
+    read -r -s -p "WireGuard private key (empty to skip): " WG_PRIVATE_KEY
+    echo
 fi
 
 sudo -v
