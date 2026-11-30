@@ -155,6 +155,9 @@ links=(
     # just imports AGENTS.md to make sure Claude sees it everywhere.
     "files/AGENTS.md:$HOME/AGENTS.md"
     "files/claude/CLAUDE.md:$HOME/.claude/CLAUDE.md"
+    # Homelab specifics stay in the private Server Details doc; this skill only
+    # points at it, since this repo is public.
+    "files/claude/skills/homelab:$HOME/.claude/skills/homelab"
     "files/toggle-office-lights:$HOME/.bin/toggle-office-lights"
     "git-permalink:$HOME/.bin/git-permalink"
     # Finds sampler.lua and its list of folders through this link, so mpv's
