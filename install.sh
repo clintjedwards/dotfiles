@@ -155,9 +155,6 @@ links=(
     # just imports AGENTS.md to make sure Claude sees it everywhere.
     "files/AGENTS.md:$HOME/AGENTS.md"
     "files/claude/CLAUDE.md:$HOME/.claude/CLAUDE.md"
-    # Homelab specifics stay in the private Server Details doc; this skill only
-    # points at it, since this repo is public.
-    "files/claude/skills/homelab:$HOME/.claude/skills/homelab"
     "files/toggle-office-lights:$HOME/.bin/toggle-office-lights"
     "git-permalink:$HOME/.bin/git-permalink"
     # Finds sampler.lua and its list of folders through this link, so mpv's
@@ -169,6 +166,17 @@ links=(
     "i3:$HOME/.config/i3"
     "i3/dunstrc:$HOME/.config/dunst/dunstrc"
 )
+
+# Each Claude skill is linked on its own rather than linking all of
+# ~/.claude/skills, because Claude keeps its own synced skills in there too and
+# those shouldn't end up in this repo, which is public. For the same reason,
+# keep homelab specifics out of the homelab skill; it only points at the
+# private Server Details doc.
+for skill in "$DOTFILES"/files/claude/skills/*/; do
+    [ -d "$skill" ] || continue
+    skill="$(basename "$skill")"
+    links+=("files/claude/skills/$skill:$HOME/.claude/skills/$skill")
+done
 
 # Same format as links, but under /etc, so they're linked with sudo.
 system_links=(
