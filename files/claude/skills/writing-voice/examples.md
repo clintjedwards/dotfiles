@@ -1,8 +1,8 @@
 # Examples of Clint's writing
 
-Real excerpts, with typos fixed. They show the voice at different volumes. Read the section that matches what you're
-writing, and treat these as a feel to match, not text to reuse. A few of them lean on parentheticals and hedges more
-than `SKILL.md` asks for; follow `SKILL.md` where the two disagree.
+Real excerpts, with typos fixed. They show the voice at different volumes. Use them for tone and word choice, not
+sentence structure; many of these sentences run longer than they should. A few of them lean on parentheticals and
+hedges more than `SKILL.md` asks for; follow `SKILL.md` where the two disagree.
 
 ## Commit messages and PR descriptions
 

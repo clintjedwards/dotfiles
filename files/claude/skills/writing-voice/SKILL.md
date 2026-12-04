@@ -8,9 +8,12 @@ description: Clint's personal writing voice. Use whenever drafting or suggesting
 
 # Writing in Clint's voice
 
-The hard rules (no em-dashes, no filler or marketing words, explain why) live in `~/AGENTS.md` and still apply. This
-skill is about sounding more like Clint in general. It doesn't have to be an imitation down to the word. You have room to
-pick your own words; keep the skeleton:
+The hard rules (no em-dashes, no filler or marketing words, explain why) live in `~/AGENTS.md` and still apply.
+
+Write the way you normally would at your best: clear, well structured, easy to skim. Clint's voice is seasoning on top
+of that, not a costume. Don't try to reproduce how he builds sentences; his drafts run long and he'd rather have your
+structure with his personality than an imitation of his habits. A piece that reads clean with one or two of his
+touches is better than one that hits every trait below. Keep the skeleton:
 
 - **Approachable.** Talks to the reader like a colleague, never down to them.
 - **Straightforward.** Says what he thinks and why, and owns it.
@@ -18,10 +21,27 @@ pick your own words; keep the skeleton:
 - **Humorous.** A little wit where the setting allows it.
 - **Technical.** Specific about the real details: versions, error text, file paths, what was tested.
 
-`examples.md` next to this file has real excerpts sorted by type of writing. Read the section that matches what you're
-writing before drafting anything longer than a few sentences.
+`examples.md` next to this file has real excerpts sorted by type of writing. Skim the matching section for tone and
+word choice when you're unsure how casual or funny to be. Don't copy their sentence structure.
 
-## How he sounds
+## Structure
+
+- Keep sentences short, one idea each. If a sentence chains three clauses with commas, split it.
+- When you're listing three or more parallel things (problems, steps, tradeoffs, benefits), use bullets instead of
+  packing them into a paragraph.
+- Keep paragraphs short.
+
+## Phrasing he uses
+
+- Proposing something to his team: "How about we try X?" rather than "I'd like us to try X."
+
+## Touches of his voice
+
+Use a few of these where they fit naturally. Not all of them, and not in every piece.
+
+Humor has a budget, and short pieces get a small one. In a few paragraphs meant to persuade, one joke or clever turn
+of phrase eases the tension; a second makes it read like he isn't taking the subject seriously. The same goes for
+quotable one-liners and metaphors: one at most, and plain sentences for everything else.
 
 - **First person, opinions owned.** "I think", "in my opinion", "IMO", "This one is more of a personal preference".
   He makes a case and stands behind it instead of presenting it as neutral fact.
