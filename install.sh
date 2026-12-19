@@ -88,13 +88,14 @@ fi
 pacman_packages=(
     # System
     base-devel git openssh rsync wget unzip zip man-db less tree strace
-    net-tools cifs-utils nfs-utils dosfstools gptfdisk mdadm zram-generator
+    net-tools cifs-utils dosfstools gptfdisk mdadm zram-generator
     pacman-contrib networkmanager cups system-config-printer acpi
 
     # Desktop: X, i3, and the things the i3 config calls
     xorg-server xorg-xinit xorg-xrandr xorg-xauth xorg-xev xorg-xset ly
     i3-wm i3blocks i3lock xss-lock dunst rofi autorandr arandr
-    flameshot xclip imagemagick lxappearance thunar sysstat libnotify
+    flameshot xclip imagemagick lxappearance thunar tumbler ffmpegthumbnailer
+    sysstat libnotify
 
     # Audio and bluetooth
     pipewire pipewire-alsa pipewire-pulse wireplumber gst-plugin-pipewire
@@ -107,16 +108,16 @@ pacman_packages=(
     ttf-inconsolata ttf-dejavu ttf-droid ttf-meslo-nerd woff2-font-awesome
 
     # Shell and CLI tools
-    zsh starship fzf eza bat ripgrep duf gdu htop doggo xh jq yazi vim fastfetch
+    zsh starship fzf eza bat ripgrep duf gdu htop doggo xh jq vim fastfetch
 
     # Apps
-    ghostty firefox obsidian signal-desktop mpv gimp inkscape yt-dlp flatpak
+    ghostty firefox obsidian signal-desktop mpv gimp yt-dlp flatpak scrcpy
 
     # Development
     go gopls rustup rust-analyzer npm typescript-language-server
-    bash-language-server marksman dprint typst typstyle hurl tidy github-cli
-    docker docker-buildx lazydocker terraform ansible-core aws-cli-v2
-    python-pip python-tinycss2 websocat vhs gram musl codebook-lsp
+    bash-language-server marksman typst typstyle hurl tidy github-cli
+    docker docker-buildx terraform ansible-core python-pip websocat vhs
+    musl codebook-lsp
 
     # OpenSSL 3 libraries next to the system's OpenSSL 4. See
     # install_aur_packages for why.
@@ -129,7 +130,7 @@ pacman_packages=(
 
 aur_packages=(
     claude-code brother-hll2340dw ebgaramond-otf mpls-git
-    scooter terraform-ls arch-manwarn
+    scooter superhtml-bin terraform-ls arch-manwarn
 )
 
 flatpak_apps=(
@@ -161,6 +162,7 @@ links=(
     # own config isn't touched.
     "files/mpv-sampler/mpv-sampler:$HOME/.bin/mpv-sampler"
     "files/upload-to-weow:$HOME/.bin/upload-to-weow"
+    "files/thunar-preview:$HOME/.bin/thunar-preview"
     "files/mpv/upload-to-weow.lua:$HOME/.config/mpv/scripts/upload-to-weow.lua"
     "files/mpv/input.conf:$HOME/.config/mpv/input.conf"
     "i3:$HOME/.config/i3"
@@ -209,7 +211,7 @@ services=(
 )
 
 # Only the desktop runs ollama. Keep in sync with SYNC_LOCAL_MODEL in
-# files/zsh/zshrc.
+# files/zsh/zshrc and the model in files/handy-cleanup.
 OLLAMA_MODEL=""
 
 # Only the laptop has WireGuard tunnels. Each name is a template in
@@ -224,20 +226,22 @@ case "$MACHINE" in
             # Local LLM, used by sync-dotdocs to write commit messages.
             ollama-cuda
 
-            # Keyboards and microcontrollers
-            qmk avrdude avr-binutils avr-libc dfu-programmer dfu-util
-            arm-none-eabi-binutils arm-none-eabi-gcc arm-none-eabi-newlib
-            riscv64-elf-binutils riscv64-elf-gcc riscv64-elf-newlib
+            # Lets handy-bin, the speech to text app, paste what it heard.
+            xdotool
 
-            # Virtual machines
-            qemu-base libvirt virt-manager edk2-ovmf dnsmasq iptables
+            # Loads the ntsync kernel module, which speeds up games in Proton.
+            ntsync-autoload
 
             # Recording and 3D modeling
             obs-studio openscad
         )
-        aur_packages+=(vial-appimage proton-ge-custom-bin rpfm-bin)
+        aur_packages+=(rpfm-bin handy-bin)
         services+=(cpupower.service ollama.service)
-        links+=("machines/desktop/autorandr:$HOME/.config/autorandr")
+        links+=(
+            "machines/desktop/autorandr:$HOME/.config/autorandr"
+            # Handy runs this on everything it transcribes.
+            "files/handy-cleanup:$HOME/.local/share/com.pais.handy/hooks/transcription"
+        )
         boot_files+=(
             "machines/desktop/boot/no-kms.conf:/etc/mkinitcpio.conf.d/no-kms.conf"
             "machines/desktop/boot/systemd-initramfs.conf:/etc/mkinitcpio.conf.d/systemd-initramfs.conf"
@@ -568,6 +572,53 @@ EOF
     thunar -q || true
 }
 
+# Space in thunar previews the selected image or video. The action goes in
+# uca.xml like the one above. Its shortcut lives in accels.scm, which thunar
+# also rewrites, so that gets a line added too.
+THUNAR_ACCELS="$HOME/.config/Thunar/accels.scm"
+THUNAR_PREVIEW_ACCEL='(gtk_accel_path "<Actions>/ThunarActions/uca-action-thunar-preview" "space")'
+add_thunar_preview_done() {
+    grep -F '<unique-id>thunar-preview</unique-id>' "$THUNAR_UCA" &&
+        grep -Fx "$THUNAR_PREVIEW_ACCEL" "$THUNAR_ACCELS"
+}
+add_thunar_preview() {
+    mkdir -p "$(dirname "$THUNAR_UCA")"
+    if [ ! -f "$THUNAR_UCA" ]; then
+        printf '<?xml version="1.0" encoding="UTF-8"?>\n<actions>\n</actions>\n' >"$THUNAR_UCA"
+    fi
+
+    if ! grep -qF '<unique-id>thunar-preview</unique-id>' "$THUNAR_UCA"; then
+        local tmp
+        tmp="$(mktemp "$THUNAR_UCA.XXXXXX")"
+        {
+            grep -v '</actions>' "$THUNAR_UCA"
+            cat <<EOF
+<action>
+	<icon>image-x-generic</icon>
+	<name>Preview</name>
+	<submenu></submenu>
+	<unique-id>thunar-preview</unique-id>
+	<command>$HOME/.bin/thunar-preview %f</command>
+	<description>Show along the bottom of the screen</description>
+	<range></range>
+	<patterns>*</patterns>
+	<image-files/>
+	<video-files/>
+</action>
+</actions>
+EOF
+        } >"$tmp"
+        mv "$tmp" "$THUNAR_UCA"
+    fi
+
+    if ! grep -qsFx "$THUNAR_PREVIEW_ACCEL" "$THUNAR_ACCELS"; then
+        echo "$THUNAR_PREVIEW_ACCEL" >>"$THUNAR_ACCELS"
+    fi
+
+    # Same as above, a running thunar won't notice either change.
+    thunar -q || true
+}
+
 # Older copies of mpv-sampler kept their cache in ~/.vlc_durations* and put
 # the lua script in mpv's own scripts folder, where its keys took over every
 # mpv window. Carry the cached durations over so nothing gets probed again,
@@ -826,6 +877,7 @@ all_steps() {
     "$run" "Install rofi themes" install_rofi_themes
     "$run" "Link config files" link_configs
     "$run" "Add thunar upload action" add_thunar_action
+    "$run" "Add thunar preview on space" add_thunar_preview
     "$run" "Clean up old mpv sampler files" cleanup_old_sampler
     "$run" "Link X config files" link_system_configs
     if [ "${#boot_files[@]}" -gt 0 ]; then

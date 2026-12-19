@@ -171,6 +171,12 @@ for_window [window_role="About"] floating enable
 # set position of floating window
 for_window [class=".*"] move position center
 
+# The strip thunar shows when space is pressed on a file; see
+# files/thunar-preview. Has to come after the centering rule above, or that
+# would move it.
+for_window [instance="^thunar-preview$"] floating enable, border none, \
+    resize set 100 ppt 33 ppt, move position 0 ppt 67 ppt
+
 ######################################
 # color settings for bar and windows #
 ######################################

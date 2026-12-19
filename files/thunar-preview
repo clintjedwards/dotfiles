@@ -1,0 +1,38 @@
+#!/usr/bin/env bash
+#
+# Show an image or video in a strip along the bottom of the screen. Thunar runs
+# this when space is pressed on a file.
+#
+#   thunar-preview FILE
+#
+# Space, q, or escape closes it. The arrow keys move through the other files of
+# the same type in that folder. i3/config places the window, going by the
+# instance name set here.
+
+set -euo pipefail
+
+name="thunar-preview"
+
+if [[ $# -ne 1 ]]; then
+    echo "usage: thunar-preview FILE" >&2
+    exit 1
+fi
+
+# Only one preview at a time; a new one replaces whatever is showing.
+pkill -u "$UID" -f -- "^mpv --x11-name=$name " || true
+
+keys="$(mktemp)"
+trap 'rm -f "$keys"' EXIT
+cat >"$keys" <<EOF
+SPACE quit
+ESC quit
+q quit
+RIGHT playlist-next
+DOWN playlist-next
+LEFT playlist-prev
+UP playlist-prev
+EOF
+
+mpv --x11-name="$name" --input-conf="$keys" --autocreate-playlist=same \
+    --image-display-duration=inf --loop-file=inf --force-window=immediate \
+    --auto-window-resize=no --keepaspect-window=no --no-terminal -- "$1"
