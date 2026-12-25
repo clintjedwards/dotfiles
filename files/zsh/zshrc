@@ -141,9 +141,10 @@ sync-dotdocs() {
     _sync-repo "$HOME/Documents/documentation"
 }
 
+# Pick a process to kill. Kernel threads are left out; they are pid 2 (kthreadd)
+# and its children, and they ignore kill anyway.
 fkill() {
-  ps -e -o pid=,tty=,user=,args= \
-    | awk '$1 > 2 && $2 != "?"' \
+  ps -N -p 2 --ppid 2 -o pid=,user=,args= \
     | fzf --header="Select a process to kill" \
           --preview='ps -fp $(echo {} | awk "{print \$1}")' \
           --preview-window=up:wrap \
@@ -161,9 +162,10 @@ gitch() {
   fi
 }
 
-# Run ls when I change into a directory
+# Run ls when I change into a directory. Only when someone is at the prompt; in
+# scripts and tools that load these functions, eza can hang waiting on stdin.
 chpwd() {
-  ls
+  [[ -o interactive ]] && ls
 }
 
 autoload -Uz history-search-end
