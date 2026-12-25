@@ -141,16 +141,73 @@ sync-dotdocs() {
     _sync-repo "$HOME/Documents/documentation"
 }
 
-# Pick a process to kill. Kernel threads are left out; they are pid 2 (kthreadd)
-# and its children, and they ignore kill anyway.
+# Pick a process to kill; "fkill steam" starts with the search filled in. Only the
+# process name and command line are searched. Name matches come first, then
+# whatever sits highest in the process tree, so an app's main process lands above
+# its helpers.
+#
+# Enter asks the process to quit, ctrl-x forces it with kill -9. Either way it then
+# says whether the process is actually gone.
+#
+# Kernel threads are left out; they are pid 2 (kthreadd) and its children, and they
+# ignore kill anyway.
 fkill() {
-  ps -N -p 2 --ppid 2 -o pid=,user=,args= \
-    | fzf --header="Select a process to kill" \
-          --preview='ps -fp $(echo {} | awk "{print \$1}")' \
-          --preview-window=up:wrap \
-          --ansi \
-    | awk '{print $1}' \
-    | xargs -r kill
+  # List processes before starting fzf; otherwise fzf shows up in its own results,
+  # since the search is part of its command line.
+  local procs picked key pid name sig=TERM
+  procs=$(ps -N -p 2 --ppid 2 -o pid=,ppid=,user:16=,comm:15=,args= \
+    | awk '
+        {
+          parent[$1] = $2
+          # Names can contain spaces, so cut the name out by width, not by field.
+          match($0, /^ *[0-9]+ +[0-9]+ +[^ ]+ +/)
+          rest = substr($0, RLENGTH + 1)
+          line[$1] = sprintf("%7d\t%-16s\t%s\t%s", $1, $3, substr(rest, 1, 15), substr(rest, 17))
+        }
+        END {
+          for (pid in line) {
+            depth = 0
+            for (p = parent[pid]; p in parent; p = parent[p]) depth++
+            print depth "\t" line[pid]
+          }
+        }' \
+    | sort -n \
+    | cut -f2-)
+
+  # --expect makes fzf print the key that was pressed (empty for enter) on the
+  # first line, then the selected process on the second.
+  picked=$(print -r -- "$procs" \
+    | fzf --header="Select a process to kill (enter: kill, ctrl-x: kill -9)" \
+          --expect=ctrl-x \
+          --query="$*" \
+          --exact \
+          --delimiter='\t' \
+          --nth=3,4 \
+          --tiebreak=begin,index \
+          --preview='ps -fp {1}' \
+          --preview-window=up:wrap) || return
+
+  { read -r key; read -r pid _ } <<< "$picked"
+  [[ -n "$pid" ]] || return
+  [[ "$key" == ctrl-x ]] && sig=KILL
+  name=$(ps -o comm= -p "$pid")
+
+  kill -s "$sig" "$pid" || return
+
+  # Give it up to 10 seconds to exit. A zombie has already exited; it's only waiting
+  # for its parent to notice.
+  echo "Waiting for $name ($pid) to exit..."
+  repeat 100; do
+    if [[ "$(ps -o stat= -p "$pid")" == (|Z*) ]]; then
+      echo "$name ($pid) is gone"
+      return
+    fi
+    sleep 0.1
+  done
+
+  echo "$name ($pid) is still running after 10 seconds"
+  [[ "$sig" == TERM ]] && echo "To force it: kill -9 $pid"
+  return 1
 }
 
 gitch() {
